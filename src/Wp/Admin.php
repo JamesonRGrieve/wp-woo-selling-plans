@@ -10,10 +10,10 @@ use DateTimeImmutable;
 use Exception;
 use InvalidArgumentException;
 use WC_Product;
-use WP_Post;
 use WooSellingPlans\Contract;
 use WooSellingPlans\Interval;
 use WooSellingPlans\Plan;
+use WP_Post;
 
 /**
  * The admin under WooCommerce: Selling plans (name, schedule, trial, price, cycles, the products offered on it)

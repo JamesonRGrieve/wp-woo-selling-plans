@@ -8,9 +8,9 @@ namespace WooSellingPlans\Wp;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
-use WP_Post;
 use WooSellingPlans\Contract;
 use WooSellingPlans\ContractStatus;
+use WP_Post;
 
 /**
  * Subscription contracts, stored as `wcsp_contract` posts with the contract as JSON plus the fields queries need

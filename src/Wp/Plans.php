@@ -7,8 +7,8 @@ declare(strict_types=1);
 namespace WooSellingPlans\Wp;
 
 use InvalidArgumentException;
-use WP_Post;
 use WooSellingPlans\Plan;
+use WP_Post;
 
 /**
  * Selling plans, stored as `wcsp_plan` posts (the post title is the plan's name). The PHP API is idempotent:

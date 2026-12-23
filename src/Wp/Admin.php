@@ -143,6 +143,9 @@ final class Admin
 
     public static function saveContract(mixed $id, mixed $post): void
     {
+        if (!is_int($id)) {
+            return;
+        }
         $form = self::form($id, $post);
         $contract = Contracts::get($id);
         if ($form === null || $contract === null || !$contract->status->open()) {

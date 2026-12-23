@@ -173,6 +173,9 @@ final class Shop
         }
         $byPlan = [];
         foreach ($order->get_items() as $item) {
+            if (!$item instanceof WC_Order_Item_Product) {
+                continue;
+            }
             $planId = $item->get_meta(self::ITEM_PLAN);
             $product = $item->get_product();
             if (!is_numeric($planId) || !$product instanceof WC_Product) {

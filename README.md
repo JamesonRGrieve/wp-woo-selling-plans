@@ -1,7 +1,7 @@
 # wp-woo-selling-plans
 
 Subscriptions and selling plans for WooCommerce: renewal orders on schedule, charged by a payment integration or
-paid from an emailed invoice. Charging a saved Square card is not built yet (issue #2).
+paid from an emailed invoice. Charging a saved Square card is not built yet ([issue #2](https://git.zephyrex.dev/JamesonRGrieve/wp-woo-selling-plans/issues/2)).
 
 A companion to [wp-woo-idempotent-importer](https://github.com/JamesonRGrieve/wp-woo-idempotent-importer):
 the importer mirrors stores from Shopify, BigCommerce, Squarespace, Wix, Magento, Lightspeed, Ecwid, Etsy and
@@ -23,7 +23,7 @@ a concern natively, a companion plugin like this one holds it, one plugin per co
   integration charges it through the `wp_woo_selling_plans_charge` filter: true marks the order paid and moves the
   contract on, false fails it. A failed renewal makes the contract past due, retries two days later, and cancels it
   after three failures. With no integration, the customer is emailed the invoice to pay. Square card-on-file
-  charging is issue #2.
+  charging is [issue #2](https://git.zephyrex.dev/JamesonRGrieve/wp-woo-selling-plans/issues/2).
 - **Pause, skip and cancel.** In My Account → Subscriptions the customer can skip the next billing, pause (billings
   missed while paused are skipped when it resumes), resume or cancel. In the admin, the shop can make the same
   changes and move the next billing date.
@@ -48,7 +48,7 @@ on a new contract) and `wp_woo_selling_plans_status` (a contract's status change
 ## Status
 
 Built: plans, contracts, checkout, renewals, My Account and the admin, with unit tests. Still to do: an end-to-end
-run on WordPress and WooCommerce, and Square card-on-file renewals (#2).
+run on WordPress and WooCommerce, and Square card-on-file renewals ([issue #2](https://git.zephyrex.dev/JamesonRGrieve/wp-woo-selling-plans/issues/2)).
 
 ## Development
 

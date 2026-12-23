@@ -143,10 +143,17 @@ final class Shop
         return $data;
     }
 
-    /** A subscription belongs to an account, so a cart with one needs the buyer signed in or registering. */
+    /**
+     * A subscription belongs to an account, so a cart with one needs the buyer signed in or registering. WooCommerce
+     * also asks while it registers its Store API routes, when there is no cart yet: the answer is then unchanged.
+     */
     public static function accountRequired(mixed $required): mixed
     {
+        /** @var WC_Cart|null $cart */
         $cart = WC()->cart;
+        if ($cart === null) {
+            return $required;
+        }
         foreach ($cart->get_cart() as $line) {
             if (is_array($line) && self::planOf($line) !== null) {
                 return true;

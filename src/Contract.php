@@ -73,7 +73,7 @@ final readonly class Contract
         $now = $now->setTimezone(new DateTimeZone('UTC'));
         $trial = $plan->trialDays > 0;
         $next = $trial ? $now->modify(sprintf('+%d days', $plan->trialDays)) : $plan->interval->add($now, $plan->count);
-        $contract = new self($customerId, $lines, $plan->interval, $plan->count, $next, ContractStatus::Active, $planId, $plan->maxCycles, $trial ? 0 : 1, 0, (int) $next->format('j'), $currency, $paymentMethod, $paymentToken, null, $now);
+        $contract = new self($customerId, $lines, $plan->interval, $plan->count, $next, ContractStatus::Active, $planId, $plan->maxCycles, $trial ? 0 : 1, 0, (int) ($trial ? $next : $now)->format('j'), $currency, $paymentMethod, $paymentToken, null, $now);
 
         return $contract->expiredIfDone($now);
     }

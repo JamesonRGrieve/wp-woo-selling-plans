@@ -38,13 +38,17 @@ final class Renewals
 
     public static function register(string $pluginFile): void
     {
-        add_action(self::HOOK, static fn() => self::run(self::now()));
+        add_action(self::HOOK, static function (): void {
+            self::run(self::now());
+        });
         add_action('init', static function (): void {
             if (wp_next_scheduled(self::HOOK) === false) {
                 wp_schedule_event(time(), 'hourly', self::HOOK);
             }
         });
-        register_deactivation_hook($pluginFile, static fn() => wp_clear_scheduled_hook(self::HOOK));
+        register_deactivation_hook($pluginFile, static function (): void {
+            wp_clear_scheduled_hook(self::HOOK);
+        });
         add_action('woocommerce_order_status_processing', self::paid(...));
         add_action('woocommerce_order_status_completed', self::paid(...));
         add_action('woocommerce_order_status_failed', self::declined(...));

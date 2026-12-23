@@ -108,7 +108,7 @@ final class Contracts
         }
         if ($id === null) {
             $id = wp_insert_post(['post_type' => self::POST_TYPE, 'post_status' => 'publish', 'post_author' => $contract->customerId], true);
-            if (!is_int($id) || $id === 0) {
+            if (!is_int($id)) {
                 throw new InvalidArgumentException('The subscription could not be saved.');
             }
             wp_update_post(['ID' => $id, 'post_title' => sprintf(

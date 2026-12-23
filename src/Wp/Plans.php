@@ -75,8 +75,8 @@ final class Plans
         if (self::$all === null) {
             self::$all = [];
             foreach (get_posts(['post_type' => self::POST_TYPE, 'post_status' => 'publish', 'fields' => 'ids', 'numberposts' => -1, 'orderby' => 'ID', 'order' => 'ASC']) as $id) {
-                $plan = is_int($id) ? self::get($id) : null;
-                if ($plan !== null && is_int($id)) {
+                $plan = self::get($id);
+                if ($plan !== null) {
                     self::$all[$id] = $plan;
                 }
             }
@@ -107,7 +107,7 @@ final class Plans
         }
         $post = ['post_type' => self::POST_TYPE, 'post_status' => 'publish', 'post_title' => $plan->name];
         $saved = $id === null ? wp_insert_post($post, true) : wp_update_post(['ID' => $id] + $post, true);
-        if (!is_int($saved) || $saved === 0) {
+        if (!is_int($saved)) {
             throw new InvalidArgumentException('The plan could not be saved.');
         }
         update_post_meta($saved, self::DATA, wp_slash($plan->toJson()));

@@ -173,9 +173,9 @@ final class Shop
         }
         $byPlan = [];
         foreach ($order->get_items() as $item) {
-            $planId = $item instanceof WC_Order_Item_Product ? $item->get_meta(self::ITEM_PLAN) : null;
-            $product = $item instanceof WC_Order_Item_Product ? $item->get_product() : null;
-            if (!is_numeric($planId) || !$product instanceof WC_Product || !$item instanceof WC_Order_Item_Product) {
+            $planId = $item->get_meta(self::ITEM_PLAN);
+            $product = $item->get_product();
+            if (!is_numeric($planId) || !$product instanceof WC_Product) {
                 continue;
             }
             $plan = Plans::get((int) $planId);
@@ -189,7 +189,6 @@ final class Shop
             if ($plan === null) {
                 continue;
             }
-            /** @var string $token */
             $token = apply_filters('wp_woo_selling_plans_payment_token', '', $order);
             $contract = Contract::start($plan, $planId, $order->get_customer_id(), $lines, Renewals::now(), $order->get_currency(), $order->get_payment_method(), is_string($token) ? $token : '');
             $id = Contracts::save($contract);

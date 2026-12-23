@@ -17,8 +17,11 @@ final class Plugin
         'WooCommerce' => 'WooCommerce',
     ];
 
+    private static string $file = '';
+
     public static function boot(string $pluginFile): void
     {
+        self::$file = $pluginFile;
         add_action('before_woocommerce_init', static function () use ($pluginFile): void {
             if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
                 \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', $pluginFile, true);
@@ -40,6 +43,18 @@ final class Plugin
                     implode(', ', $missing),
                 )) . '</p></div>';
             });
+
+            return;
+        }
+        add_action('init', static function (): void {
+            Plans::register();
+            Contracts::register();
+        }, 5);
+        Renewals::register(self::$file);
+        Shop::register();
+        Account::register();
+        if (is_admin()) {
+            Admin::register();
         }
     }
 }

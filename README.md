@@ -7,23 +7,47 @@ the importer mirrors stores from Shopify, BigCommerce, Squarespace, Wix, Magento
 Square into WooCommerce, and must enforce everything the source store enforced. Where WooCommerce can't hold
 a concern natively, a companion plugin like this one holds it, one plugin per concern.
 
-## Scope
+## What it does
 
-- Plans, intervals and trials offered on products.
-- Each customer's active contracts with their next billing date and price.
-- Renewals charged through Square; pause, skip and cancel.
+- **Plans.** WooCommerce → Selling plans: a name, how often it bills (every *n* days, weeks, months or years), an
+  optional free trial, a discount or a fixed price per unit, an optional number of billings, and the products
+  (or their variations) it is offered on.
+- **Buying on a plan.** Those products show "One-time purchase" and each plan. A line on a plan costs the plan's
+  price, or nothing during a trial, and checkout requires an account. Once the order is paid, one contract
+  starts per plan with that order's lines on it.
+- **Contracts.** WooCommerce → Subscriptions lists each contract's customer, status, next billing and total.
+  A contract keeps its own copy of the schedule, so editing a plan doesn't move existing contracts. Monthly and
+  yearly billing keeps the day it started on: a contract started on 31 January bills on 28 February, then 31 March.
+- **Renewals.** Every hour (WP-Cron), each contract due gets a renewal order at its contract prices. A payment
+  integration charges it through the `wp_woo_selling_plans_charge` filter: true marks the order paid and moves the
+  contract on, false fails it. A failed renewal makes the contract past due, retries two days later, and cancels it
+  after three failures. With no integration, the customer is emailed the invoice to pay. Square card-on-file
+  charging is issue #2.
+- **Pause, skip and cancel.** In My Account → Subscriptions the customer can skip the next billing, pause (billings
+  missed while paused are skipped when it resumes), resume or cancel. In the admin, the shop can make the same
+  changes and move the next billing date.
 
-## Contract
+## PHP API
 
-- A stable data model and a PHP API the importer writes into idempotently: an unchanged source causes zero
-  writes.
-- Usable on its own as a WooCommerce plugin, with an admin UI to view and edit its records.
-- Requires WooCommerce; it does nothing until they are active.
+```php
+use WooSellingPlans\{Contract, ContractLine, Interval, Plan};
+use WooSellingPlans\Wp\{Contracts, Plans};
+
+$planId = Plans::upsert('shopify:gid://shopify/SellingPlan/1',
+    new Plan('Monthly, 10% off', Interval::Month, discount: 10.0, productIds: [41], externalId: 'shopify:gid://shopify/SellingPlan/1'));
+$contract = Contract::start(Plans::get($planId), $planId, $customerId, [new ContractLine(41, 2, 9.0)], new DateTimeImmutable());
+Contracts::upsert('shopify:gid://shopify/SubscriptionContract/7', $contract->with(externalId: 'shopify:gid://shopify/SubscriptionContract/7'));
+```
+
+Saving what a post already holds writes nothing. `Contract` is immutable and pure: `renewed()`, `failed()`,
+`pause()`, `resume()`, `skip()`, `cancel()`, `due()`, `total()`, `toJson()`/`fromJson()`. Hooks:
+`wp_woo_selling_plans_charge` (charge a renewal), `wp_woo_selling_plans_payment_token` (the card reference to keep
+on a new contract) and `wp_woo_selling_plans_status` (a contract's status changed).
 
 ## Status
 
-Scaffold: the plugin boots, checks its required plugins and runs the full quality gate. The features above
-are tracked on its Deck card (http://192.168.1.12/index.php/apps/deck/board/3/card/396).
+Built: plans, contracts, checkout, renewals, My Account and the admin, with unit tests. Still to do: an end-to-end
+run on WordPress and WooCommerce, and Square card-on-file renewals (#2).
 
 ## Development
 

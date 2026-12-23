@@ -78,7 +78,11 @@ final class Shop
             /* translators: %d: how many years */
             default => sprintf(_n('Every year', 'Every %d years', $plan->count, self::DOMAIN), $plan->count),
         };
-        $parts = [$plan->name, $every];
+        // A name that already says how often ("Every 2 weeks, 15% off") is not followed by the interval again.
+        $parts = $plan->name === '' ? [] : [$plan->name];
+        if (mb_stripos($plan->name, $every) === false) {
+            $parts[] = $every;
+        }
         if ($plan->trialDays > 0) {
             /* translators: %d: trial length in days */
             $parts[] = sprintf(_n('%d-day free trial', '%d-day free trial', $plan->trialDays, self::DOMAIN), $plan->trialDays);

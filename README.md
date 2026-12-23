@@ -1,6 +1,7 @@
 # wp-woo-selling-plans
 
-Subscriptions and selling plans for WooCommerce, renewed through Square.
+Subscriptions and selling plans for WooCommerce: renewal orders on schedule, charged by a payment integration or
+paid from an emailed invoice. Charging a saved Square card is not built yet (issue #2).
 
 A companion to [wp-woo-idempotent-importer](https://github.com/JamesonRGrieve/wp-woo-idempotent-importer):
 the importer mirrors stores from Shopify, BigCommerce, Squarespace, Wix, Magento, Lightspeed, Ecwid, Etsy and

@@ -31,6 +31,9 @@ a concern natively, a companion plugin like this one holds it, one plugin per co
 - **Pause, skip and cancel.** In My Account → Subscriptions the customer can skip the next billing, pause (billings
   missed while paused are skipped when it resumes), resume or cancel. In the admin, the shop can make the same
   changes and move the next billing date.
+- **Hold.** The shop can hold a subscription: it is paused, and only the shop can resume it. The customer sees that it is
+  on hold, with no buttons. An importer writes subscriptions held while the old store still bills them, so nobody is
+  asked to pay twice.
 
 ## PHP API
 
@@ -48,7 +51,7 @@ Contracts::upsert('shopify:gid://shopify/SubscriptionContract/7', $contract->wit
 `Plans::only($product)` tells whether it is.
 
 Saving what a post already holds writes nothing. `Contract` is immutable and pure: `renewed()`, `failed()`,
-`pause()`, `resume()`, `skip()`, `cancel()`, `due()`, `total()`, `toJson()`/`fromJson()`. Hooks:
+`pause()`, `hold()`, `resume()`, `skip()`, `cancel()`, `due()`, `total()`, `toJson()`/`fromJson()`. Hooks:
 `wp_woo_selling_plans_charge` (charge a renewal), `wp_woo_selling_plans_payment_token` (the card reference to keep
 on a new contract) and `wp_woo_selling_plans_status` (a contract's status changed).
 

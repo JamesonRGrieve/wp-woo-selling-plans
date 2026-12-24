@@ -15,7 +15,8 @@ use JsonException;
 /**
  * A customer's subscription: what renews (lines), on what schedule (a copy of the plan's interval, so editing the
  * plan doesn't move existing contracts), when it next bills, and how it pays. Immutable: each change returns a new
- * contract. `cycles` counts billings paid, the first order included; a trial's start isn't one.
+ * contract. `cycles` counts billings paid, the first order included; a trial's start isn't one. A held contract is
+ * paused and only the shop may change it, such as one another store still bills until the customer has moved.
  */
 final readonly class Contract
 {
@@ -43,6 +44,7 @@ final readonly class Contract
         public ?string $externalId = null,
         public ?DateTimeImmutable $startedAt = null,
         public ?DateTimeImmutable $endedAt = null,
+        public bool $held = false,
     ) {
         if ($customerId < 1) {
             throw new InvalidArgumentException('A contract belongs to a customer.');
@@ -55,6 +57,9 @@ final readonly class Contract
         }
         if ($anchorDay !== null && ($anchorDay < 1 || $anchorDay > 31)) {
             throw new InvalidArgumentException('An anchor day is a day of the month.');
+        }
+        if ($held && $status !== ContractStatus::Paused) {
+            throw new InvalidArgumentException('A held contract is paused.');
         }
         if ($externalId === '') {
             throw new InvalidArgumentException('An external ID is null or not empty.');
@@ -121,7 +126,15 @@ final readonly class Contract
         return $this->with(status: ContractStatus::Paused);
     }
 
-    /** Resumes a paused contract; billing dates missed while paused are skipped, not charged. */
+    /** Pauses the contract until the shop resumes it: the customer can't. */
+    public function hold(): self
+    {
+        $this->assertOpen();
+
+        return $this->with(status: ContractStatus::Paused, held: true);
+    }
+
+    /** Resumes a paused or held contract; billing dates missed while paused are skipped, not charged. */
     public function resume(DateTimeImmutable $now): self
     {
         if ($this->status !== ContractStatus::Paused) {
@@ -162,6 +175,7 @@ final readonly class Contract
         ?array $lines = null,
         ?string $externalId = null,
         ?string $paymentToken = null,
+        ?bool $held = null,
     ): self {
         return new self(
             $this->customerId,
@@ -181,6 +195,7 @@ final readonly class Contract
             $externalId ?? $this->externalId,
             $this->startedAt,
             $endedAt ?? $this->endedAt,
+            $held ?? ($this->held && ($status === null || $status === ContractStatus::Paused)),
         );
     }
 
@@ -205,6 +220,7 @@ final readonly class Contract
             'externalId' => $this->externalId,
             'startedAt' => $this->startedAt === null ? null : self::time($this->startedAt),
             'endedAt' => $this->endedAt === null ? null : self::time($this->endedAt),
+            'held' => $this->held,
         ];
     }
 
@@ -266,7 +282,7 @@ final readonly class Contract
             $lines[] = $line;
         }
         try {
-            return new self($customer, $lines, $interval, $ints['count'], $next, $status, $ints['planId'], $maxCycles, $ints['cycles'], $ints['failedAttempts'], $anchor, $strings['currency'], $strings['paymentMethod'], $strings['paymentToken'], $external, self::parse($data['startedAt'] ?? null), self::parse($data['endedAt'] ?? null));
+            return new self($customer, $lines, $interval, $ints['count'], $next, $status, $ints['planId'], $maxCycles, $ints['cycles'], $ints['failedAttempts'], $anchor, $strings['currency'], $strings['paymentMethod'], $strings['paymentToken'], $external, self::parse($data['startedAt'] ?? null), self::parse($data['endedAt'] ?? null), ($data['held'] ?? false) === true);
         } catch (InvalidArgumentException) {
             return null;
         }

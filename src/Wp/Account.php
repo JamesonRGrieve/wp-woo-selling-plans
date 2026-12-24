@@ -14,7 +14,7 @@ use WooSellingPlans\ContractStatus;
 /**
  * My Account → Subscriptions: each of the customer's contracts with what it renews, its next billing and total,
  * and buttons to pause, resume, skip the next billing or cancel. Changes are posted with a nonce and only to the
- * customer's own contracts.
+ * customer's own contracts, except those the shop holds.
  */
 final class Account
 {
@@ -72,8 +72,8 @@ final class Account
             . '<th><span class="screen-reader-text">' . esc_html__('Actions', self::DOMAIN) . '</span></th></tr></thead><tbody>';
         foreach ($contracts as $id => $contract) {
             echo '<tr><td data-title="' . esc_attr__('Subscription', self::DOMAIN) . '">#' . esc_html((string) $id) . '<br>' . esc_html(self::items($contract)) . '</td>'
-                . '<td data-title="' . esc_attr__('Status', self::DOMAIN) . '">' . esc_html(self::status($contract->status)) . '</td>'
-                . '<td data-title="' . esc_attr__('Next billing', self::DOMAIN) . '">' . esc_html($contract->status->open() ? self::date($contract->nextBillingAt) : '—') . '</td>'
+                . '<td data-title="' . esc_attr__('Status', self::DOMAIN) . '">' . esc_html(self::label($contract)) . '</td>'
+                . '<td data-title="' . esc_attr__('Next billing', self::DOMAIN) . '">' . esc_html($contract->status->open() && !$contract->held ? self::date($contract->nextBillingAt) : '—') . '</td>'
                 . '<td data-title="' . esc_attr__('Total', self::DOMAIN) . '">' . wp_kses_post(wc_price($contract->total(), ['currency' => $contract->currency])) . '</td>'
                 . '<td>' . self::buttons($id, $contract) . '</td></tr>';
         }
@@ -92,11 +92,11 @@ final class Account
             return;
         }
         $contract = Contracts::get($id);
-        if ($contract === null || $contract->customerId !== get_current_user_id()) {
+        if ($contract === null || $contract->customerId !== get_current_user_id() || $contract->held) {
             return;
         }
         try {
-            $changed = self::apply($contract, $action);
+            $changed = $action === 'hold' ? throw new InvalidArgumentException('Only the shop holds a subscription.') : self::apply($contract, $action);
             Contracts::save($changed, $id);
             wc_add_notice(__('Your subscription is updated.', self::DOMAIN));
         } catch (InvalidArgumentException) {
@@ -113,6 +113,7 @@ final class Account
 
         return match ($action) {
             'pause' => $contract->pause(),
+            'hold' => $contract->hold(),
             'resume' => $contract->resume($now),
             'skip' => $contract->skip(),
             'cancel' => $contract->cancel($now),
@@ -129,6 +130,12 @@ final class Account
             ContractStatus::Cancelled => __('Cancelled', self::DOMAIN),
             ContractStatus::Expired => __('Ended', self::DOMAIN),
         };
+    }
+
+    /** The status, or that the shop holds it. */
+    public static function label(Contract $contract): string
+    {
+        return $contract->held ? __('On hold by the shop', self::DOMAIN) : self::status($contract->status);
     }
 
     public static function items(Contract $contract): string
@@ -151,6 +158,9 @@ final class Account
 
     private static function buttons(int $id, Contract $contract): string
     {
+        if ($contract->held) {
+            return esc_html__('The shop will start this subscription here. Contact the shop to change it.', self::DOMAIN);
+        }
         $actions = match ($contract->status) {
             ContractStatus::Active => ['skip' => __('Skip next', self::DOMAIN), 'pause' => __('Pause', self::DOMAIN), 'cancel' => __('Cancel', self::DOMAIN)],
             ContractStatus::PastDue => ['pause' => __('Pause', self::DOMAIN), 'cancel' => __('Cancel', self::DOMAIN)],

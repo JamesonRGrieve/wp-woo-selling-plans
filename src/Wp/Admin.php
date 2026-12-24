@@ -141,7 +141,7 @@ final class Admin
             $contract->count,
             $contract->interval->value,
         )) . ')');
-        self::row('', __('Status', self::DOMAIN), esc_html(Account::status($contract->status)) . ' — ' . esc_html(sprintf(
+        self::row('', __('Status', self::DOMAIN), esc_html(Account::label($contract)) . ' — ' . esc_html(sprintf(
             /* translators: 1: billings paid, 2: failed attempts */
             __('%1$d billings paid, %2$d failed attempts', self::DOMAIN),
             $contract->cycles,
@@ -151,7 +151,7 @@ final class Admin
             $local = $contract->nextBillingAt->setTimezone(wp_timezone())->format('Y-m-d\TH:i');
             self::row('wcsp-next', __('Next billing', self::DOMAIN), '<input id="wcsp-next" type="datetime-local" name="wcsp[next]" value="' . esc_attr($local) . '">');
             $actions = '<option value="">' . esc_html__('No change', self::DOMAIN) . '</option>';
-            foreach (['pause' => __('Pause', self::DOMAIN), 'resume' => __('Resume', self::DOMAIN), 'skip' => __('Skip the next billing', self::DOMAIN), 'cancel' => __('Cancel', self::DOMAIN)] as $value => $label) {
+            foreach (['pause' => __('Pause', self::DOMAIN), 'hold' => __('Hold (only the shop can resume it)', self::DOMAIN), 'resume' => __('Resume', self::DOMAIN), 'skip' => __('Skip the next billing', self::DOMAIN), 'cancel' => __('Cancel', self::DOMAIN)] as $value => $label) {
                 $actions .= '<option value="' . esc_attr($value) . '">' . esc_html($label) . '</option>';
             }
             self::row('wcsp-action', __('Change', self::DOMAIN), '<select id="wcsp-action" name="wcsp[action]">' . $actions . '</select>');
@@ -217,7 +217,7 @@ final class Admin
         $user = get_userdata($contract->customerId);
         echo match ($column) {
             'wcsp_customer' => esc_html($user === false ? '#' . $contract->customerId : $user->display_name),
-            'wcsp_status' => esc_html(Account::status($contract->status)),
+            'wcsp_status' => esc_html(Account::label($contract)),
             'wcsp_next' => esc_html($contract->status->open() ? Account::date($contract->nextBillingAt) : '—'),
             'wcsp_total' => wp_kses_post(wc_price($contract->total(), ['currency' => $contract->currency])),
             default => '',

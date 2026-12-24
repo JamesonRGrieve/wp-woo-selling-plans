@@ -92,6 +92,32 @@ final class ContractTest extends TestCase
         $contract->pause()->skip();
     }
 
+    public function testAHeldContractStaysPausedUntilTheShopResumesIt(): void
+    {
+        $now = new DateTimeImmutable('2027-01-10T10:00:00Z');
+        $held = Contract::start(new Plan('Monthly', Interval::Month), 5, 7, [new ContractLine(41, 1, 9.0)], $now)->hold();
+
+        self::assertTrue($held->held);
+        self::assertSame(ContractStatus::Paused, $held->status);
+        self::assertFalse($held->due($now->modify('+1 year')), 'never billed while held');
+        self::assertTrue($held->with(nextBillingAt: $now)->held, 'moving its next billing keeps the hold');
+        self::assertTrue(Contract::fromJson($held->toJson())?->held);
+
+        $resumed = $held->resume($now->modify('+45 days'));
+        self::assertFalse($resumed->held);
+        self::assertSame(ContractStatus::Active, $resumed->status);
+        self::assertSame('2027-03-10T10:00:00Z', Contract::time($resumed->nextBillingAt), 'the date missed while held is skipped');
+        self::assertFalse($held->cancel($now)->held);
+
+        $stored = json_decode($resumed->toJson(), true);
+        self::assertIsArray($stored);
+        unset($stored['held']);
+        self::assertFalse(Contract::fromJson(json_encode($stored, JSON_THROW_ON_ERROR))?->held, 'a contract saved before holds existed is not held');
+
+        $this->expectException(InvalidArgumentException::class);
+        $resumed->with(held: true);
+    }
+
     public function testRoundTripsThroughJson(): void
     {
         $contract = Contract::start(new Plan('Monthly', Interval::Month, discount: 10.0), 5, 7, [new ContractLine(41, 2, 9.0), new ContractLine(42, 1, 4.5)], new DateTimeImmutable('2027-01-31T10:00:00Z'), 'CAD', 'square_credit_card', 'ccof:abc')->with(externalId: 'shopify:gid://shopify/SubscriptionContract/1');

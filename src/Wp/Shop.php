@@ -15,6 +15,7 @@ use WeakMap;
 use WooSellingPlans\Contract;
 use WooSellingPlans\ContractLine;
 use WooSellingPlans\Plan;
+use WooSellingPlans\Purchase;
 
 /**
  * Buying on a plan. A product offered on plans shows "One-time purchase" and each plan on its page (only the plans when
@@ -126,20 +127,18 @@ final class Shop
             return $passed;
         }
         $chosen = self::chosen();
-        $plan = $chosen > 0 ? Plans::get($chosen) : null;
-        if ($chosen > 0 && ($plan === null || !$plan->offers($id, (int) $productId))) {
-            /* translators: %s: product name */
-            wc_add_notice(sprintf(__('%s isn\'t offered on that plan. Please choose another.', self::DOMAIN), $product->get_name()), 'error');
-
-            return false;
+        $problem = Purchase::of($chosen > 0, $chosen > 0 ? Plans::get($chosen) : null, Plans::only($product), $id, (int) $productId);
+        if ($problem === Purchase::Allowed) {
+            return $passed;
         }
-        if ($plan === null && Plans::only($product)) {
-            wc_add_notice(self::needsAPlan($product), 'error');
+        wc_add_notice(
+            $problem === Purchase::NeedsAPlan ? self::needsAPlan($product)
+                /* translators: %s: product name */
+                : sprintf(__('%s isn\'t offered on that plan. Please choose another.', self::DOMAIN), $product->get_name()),
+            'error',
+        );
 
-            return false;
-        }
-
-        return $passed;
+        return false;
     }
 
     /** The cart and checkout, blocks included, refuse a line bought once of a product sold on a plan only. */

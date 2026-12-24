@@ -7,6 +7,8 @@ README.md is the contract. PHP rules: SOP *Stack Standards → PHP*.
 
 - `src/` (outside `Wp/`) — pure, WordPress-free logic. Everything here is unit-tested.
 - `src/Wp/` — the WordPress and WooCommerce side; `Plugin` boots only when the required plugins are active.
+- `tools/ci.sh` — the gate, on a build runner lane or GitHub Actions, never on the desktop. `tools/ratchet.py` and
+  `tools/test_ratchet.py` are shared, byte-identical; change them in opnsense-alloy first.
 
 ## Rules
 

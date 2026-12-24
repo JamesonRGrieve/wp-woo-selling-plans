@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The plugin has no Python of its own. This file pins the tools that check the ratchet engine in tools/.
+[project]
+name = "wp-woo-selling-plans"
+version = "0.0.1"
+description = "The gate's tools for wp-woo-selling-plans"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.31",
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
+    "ruff>=0.12",
+    "shellcheck-py>=0.10",
+    "vulture>=2.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.basedpyright]
+include = ["tools"]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["tools"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["COM812", "D203", "D213", "ISC001"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/**" = ["T201", "S603", "S607"]
+# A test asserts, and compares with the literal it expects.
+"**/test_*.py" = ["S101", "PLR2004"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+branch = true
+omit = ["**/test_*.py"]
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]

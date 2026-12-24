@@ -4,14 +4,29 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
 jobs:
-  check:
+  gate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { php: '8.3', tier: all, coverage: pcov }
+          - { php: '8.5', tier: compat, coverage: none }
+    env:
+      CI_RUNTIME: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
+          coverage: ${{ matrix.coverage }}
           tools: composer:v2
-      - run: composer install --no-interaction --no-progress
-      - run: composer check
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: bash tools/ci.sh "$RUNNER_TEMP/ci-result" "${{ matrix.tier }}"

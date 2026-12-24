@@ -1,8 +1,11 @@
-includes:
-    - vendor/szepeviktor/phpstan-wordpress/extension.neon
-
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# PHPStan at max. phpstan-wordpress and shipmonk/dead-code-detector load through phpstan/extension-installer; the
+# detector's findings are counted apart from the type errors by tools/ratchet.py.
 parameters:
     level: max
+    phpVersion:
+        min: 80300
+        max: 80500
     paths:
         - src
         - tests

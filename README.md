@@ -64,7 +64,7 @@ run on WordPress and WooCommerce, and Square card-on-file renewals ([issue #2](h
 
 ```
 composer install   # also wires the pre-commit hook
-composer check     # lint, format, PHPStan max, unit tests, audit, validate
+bash tools/ci.sh <result dir>   # the whole gate, in podman: format, types, tests, coverage, ratchets, audit
 ```
 
 ## License

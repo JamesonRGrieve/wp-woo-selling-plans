@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# The full gate (lint, format, PHPStan max, unit tests, dependency audit).
+# Pre-commit (PHP §11): the fast tier of tools/ci.sh. It runs on a build runner only: on the desktop, commit batch
+# work with --no-verify and run the gate on a runner lane (Git and Commits; no builds or tests on the desktop).
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-composer check
+if [ -z "${LANE:-}" ]; then
+	echo "pre-commit: no LANE set; the gate runs on a build runner (tools/ci.sh), never on the desktop" >&2
+	exit 1
+fi
+exec bash "$(git rev-parse --show-toplevel)/tools/ci.sh" "${TMPDIR:-/var/tmp}/precommit-$$" fast

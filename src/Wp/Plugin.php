@@ -11,8 +11,6 @@ use WooSellingPlans\Requirements;
 /** Wires the plugin into WordPress once its required plugins are loaded; it does nothing without them. */
 final class Plugin
 {
-    public const VERSION = '0.0.1';
-
     private const REQUIRED_PLUGINS = [
         'WooCommerce' => 'WooCommerce',
     ];

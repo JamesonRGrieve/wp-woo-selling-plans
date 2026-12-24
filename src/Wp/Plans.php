@@ -95,7 +95,9 @@ final class Plans
      */
     public static function forProduct(int $productId, int $parentId = 0): array
     {
-        return array_filter(self::all(), static fn(Plan $plan): bool => $plan->offers($productId, $parentId));
+        $same = Same::products($productId, $parentId);
+
+        return array_filter(self::all(), static fn(Plan $plan): bool => $plan->offers($productId, $parentId, $same));
     }
 
     /** Whether the product (or a variation, itself or through its parent) is sold on a plan only. */

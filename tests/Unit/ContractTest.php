@@ -138,6 +138,7 @@ final class ContractTest extends TestCase
         self::assertSame(6.0, (new Plan('Fixed', Interval::Week, fixedPrice: 6.0))->unitPrice(10.0));
         self::assertTrue($plan->offers(99, 41), 'a variation of an offered product');
         self::assertFalse($plan->offers(99));
+        self::assertTrue($plan->offers(98, 97, [41]), 'a translation of an offered product');
         $copy = Plan::fromJson($plan->toJson());
         self::assertNotNull($copy);
         self::assertTrue($plan->equals($copy));

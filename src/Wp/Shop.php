@@ -98,7 +98,7 @@ final class Shop
         foreach ($plans as $id => $plan) {
             $prices = [];
             foreach ($variations as $variationId => $variation) {
-                if ($plan->offers($variationId, $product->get_id())) {
+                if ($plan->offers($variationId, $product->get_id(), Same::products($variationId, $product->get_id()))) {
                     $prices[$variationId] = wc_price($plan->unitPrice((float) $variation->get_price()));
                 }
             }
@@ -127,7 +127,7 @@ final class Shop
             return $passed;
         }
         $chosen = self::chosen();
-        $problem = Purchase::of($chosen > 0, $chosen > 0 ? Plans::get($chosen) : null, Plans::only($product), $id, (int) $productId);
+        $problem = Purchase::of($chosen > 0, $chosen > 0 ? Plans::get($chosen) : null, Plans::only($product), $id, (int) $productId, Same::products($id, (int) $productId));
         if ($problem === Purchase::Allowed) {
             return $passed;
         }
@@ -237,7 +237,8 @@ final class Shop
         }
         $plan = Plans::get($chosen);
         $variation = is_numeric($variationId) ? (int) $variationId : 0;
-        if ($plan !== null && $plan->offers($variation > 0 ? $variation : (int) $productId, (int) $productId)) {
+        $id = $variation > 0 ? $variation : (int) $productId;
+        if ($plan !== null && $plan->offers($id, (int) $productId, Same::products($id, (int) $productId))) {
             $data[self::FIELD] = $chosen;
         }
 

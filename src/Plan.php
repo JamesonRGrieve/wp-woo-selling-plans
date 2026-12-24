@@ -67,9 +67,10 @@ final readonly class Plan
         return round($this->fixedPrice ?? $price * (100.0 - $this->discount) / 100.0, 6);
     }
 
-    public function offers(int $productId, int $parentId = 0): bool
+    /** @param list<int> $same other IDs of the same goods (translations) */
+    public function offers(int $productId, int $parentId = 0, array $same = []): bool
     {
-        return $this->enabled && (in_array($productId, $this->productIds, true) || ($parentId > 0 && in_array($parentId, $this->productIds, true)));
+        return $this->enabled && array_intersect([$productId, $parentId, ...$same], $this->productIds) !== [];
     }
 
     /** @return array<string, mixed> */

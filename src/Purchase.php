@@ -18,11 +18,12 @@ enum Purchase
     /**
      * @param bool $onAPlan whether the buyer chose a plan, and $plan that plan, null when there is no such plan
      * @param bool $planOnly whether the product is sold on a plan only
+     * @param list<int> $same other IDs of the same goods (translations)
      */
-    public static function of(bool $onAPlan, ?Plan $plan, bool $planOnly, int $productId, int $parentId = 0): self
+    public static function of(bool $onAPlan, ?Plan $plan, bool $planOnly, int $productId, int $parentId = 0, array $same = []): self
     {
         if ($onAPlan) {
-            return $plan !== null && $plan->offers($productId, $parentId) ? self::Allowed : self::NotOnThatPlan;
+            return $plan !== null && $plan->offers($productId, $parentId, $same) ? self::Allowed : self::NotOnThatPlan;
         }
 
         return $planOnly ? self::NeedsAPlan : self::Allowed;

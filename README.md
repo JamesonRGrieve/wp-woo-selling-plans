@@ -16,6 +16,10 @@ a concern natively, a companion plugin like this one holds it, one plugin per co
 - **Buying on a plan.** Those products show "One-time purchase" and each plan. A line on a plan costs the plan's
   price, or nothing during a trial, and checkout requires an account. Once the order is paid, one contract
   starts per plan with that order's lines on it.
+- **Subscription only.** A product (General tab) or variation (through the API) can be sold on a plan only: its page offers
+  no one-time purchase, and adding it to the cart or checking out without a plan is refused.
+- **Variations.** A plan can be offered on single variations; the product page shows the plans of the chosen variation, at
+  its price.
 - **Contracts.** WooCommerce → Subscriptions lists each contract's customer, status, next billing and total.
   A contract keeps its own copy of the schedule, so editing a plan doesn't move existing contracts. Monthly and
   yearly billing keeps the day it started on: a contract started on 31 January bills on 28 February, then 31 March.
@@ -39,6 +43,9 @@ $planId = Plans::upsert('shopify:gid://shopify/SellingPlan/1',
 $contract = Contract::start(Plans::get($planId), $planId, $customerId, [new ContractLine(41, 2, 9.0)], new DateTimeImmutable());
 Contracts::upsert('shopify:gid://shopify/SubscriptionContract/7', $contract->with(externalId: 'shopify:gid://shopify/SubscriptionContract/7'));
 ```
+
+`Plans::applyOnly($product, true)` sells a product or variation on a plan only (on the object, not saved) and
+`Plans::only($product)` tells whether it is.
 
 Saving what a post already holds writes nothing. `Contract` is immutable and pure: `renewed()`, `failed()`,
 `pause()`, `resume()`, `skip()`, `cancel()`, `due()`, `total()`, `toJson()`/`fromJson()`. Hooks:

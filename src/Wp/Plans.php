@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace WooSellingPlans\Wp;
 
 use InvalidArgumentException;
+use WC_Product;
 use WooSellingPlans\Plan;
 use WP_Post;
 
@@ -23,6 +24,8 @@ final class Plans
     public const POST_TYPE = 'wcsp_plan';
     public const DATA = '_wcsp_plan';
     public const EXTERNAL = '_wcsp_external';
+    /** Product or variation meta: '1' when it is sold on a plan only, never as a one-time purchase. */
+    public const ONLY = '_wcsp_only';
     private const DOMAIN = 'wp-woo-selling-plans';
 
     /** @var array<int, Plan>|null */
@@ -93,6 +96,35 @@ final class Plans
     public static function forProduct(int $productId, int $parentId = 0): array
     {
         return array_filter(self::all(), static fn(Plan $plan): bool => $plan->offers($productId, $parentId));
+    }
+
+    /** Whether the product (or a variation, itself or through its parent) is sold on a plan only. */
+    public static function only(WC_Product $product): bool
+    {
+        if ($product->get_meta(self::ONLY, true, 'edit') === '1') {
+            return true;
+        }
+        $parent = $product->get_parent_id() > 0 ? wc_get_product($product->get_parent_id()) : null;
+
+        return $parent instanceof WC_Product && $parent->get_meta(self::ONLY, true, 'edit') === '1';
+    }
+
+    /**
+     * Sells the product (or variation) on a plan only, or once as well, on the product object without saving it; returns
+     * whether anything changed.
+     */
+    public static function applyOnly(WC_Product $product, bool $only): bool
+    {
+        if (($product->get_meta(self::ONLY, true, 'edit') === '1') === $only) {
+            return false;
+        }
+        if ($only) {
+            $product->update_meta_data(self::ONLY, '1');
+        } else {
+            $product->delete_meta_data(self::ONLY);
+        }
+
+        return true;
     }
 
     /**

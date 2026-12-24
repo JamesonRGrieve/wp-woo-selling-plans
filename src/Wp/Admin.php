@@ -36,6 +36,31 @@ final class Admin
         add_filter('manage_' . Contracts::POST_TYPE . '_posts_columns', self::columns(...));
         add_action('manage_' . Contracts::POST_TYPE . '_posts_custom_column', self::column(...), 10, 2);
         add_action('admin_notices', self::notice(...));
+        add_action('woocommerce_product_options_general_product_data', self::onlyField(...));
+        add_action('woocommerce_admin_process_product_object', self::saveOnly(...));
+    }
+
+    /** On a product's General tab: whether it is sold on a plan only. */
+    public static function onlyField(): void
+    {
+        global $product_object;
+        if ($product_object instanceof WC_Product) {
+            woocommerce_wp_checkbox([
+                'id' => Plans::ONLY,
+                'label' => __('Subscription only', self::DOMAIN),
+                'description' => __('Sold on a selling plan, not as a one-time purchase', self::DOMAIN),
+                'value' => $product_object->get_meta(Plans::ONLY, true, 'edit') === '1' ? 'yes' : 'no',
+            ]);
+        }
+    }
+
+    /** WooCommerce checked the product form's nonce and the user's right to edit it before this. */
+    public static function saveOnly(mixed $product): void
+    {
+        if ($product instanceof WC_Product) {
+            // phpcs:ignore WordPress.Security.NonceVerification
+            Plans::applyOnly($product, isset($_POST[Plans::ONLY]));
+        }
     }
 
     public static function planBox(WP_Post $post): void

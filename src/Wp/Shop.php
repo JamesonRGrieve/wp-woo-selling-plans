@@ -10,13 +10,15 @@ use WC_Cart;
 use WC_Order;
 use WC_Order_Item_Product;
 use WC_Product;
+use WC_Product_Variable;
 use WeakMap;
 use WooSellingPlans\Contract;
 use WooSellingPlans\ContractLine;
 use WooSellingPlans\Plan;
 
 /**
- * Buying on a plan. A product offered on plans shows "One-time purchase" and each plan on its page; a line bought
+ * Buying on a plan. A product offered on plans shows "One-time purchase" and each plan on its page (only the plans when
+ * it is sold on a plan only, which the cart and checkout enforce); a line bought
  * on a plan is priced by the plan (nothing during a trial), needs an account at checkout, and, once its order is
  * paid, starts a contract per plan holding that order's lines on it.
  */
@@ -29,6 +31,25 @@ final class Shop
     /** Order meta: the contracts its payment started (comma-separated IDs), so it starts them once. */
     public const STARTED = '_wcsp_started';
     private const DOMAIN = 'wp-woo-selling-plans';
+    /** Shows the ways to buy the chosen variation, at its price, and picks the first when the picked one isn't for it. */
+    private const SCRIPT = <<<'JS'
+        jQuery(function ($) {
+            $('.wcsp-plans').closest('form').on('found_variation', function (event, variation) {
+                var ways = $(this).find('.wcsp-plans p');
+                ways.each(function () {
+                    var way = $(this), prices = way.data('wcsp-prices') || {}, id = String(variation.variation_id);
+                    var offered = Object.prototype.hasOwnProperty.call(prices, id);
+                    way.toggle(offered).find('input').prop('disabled', !offered);
+                    if (offered && prices[id]) {
+                        way.find('.wcsp-price').html(prices[id]);
+                    }
+                });
+                if (!ways.find('input:checked:enabled').length) {
+                    ways.find('input:enabled').first().prop('checked', true);
+                }
+            });
+        });
+        JS;
 
     /** @var WeakMap<WC_Product, true>|null products priced by a plan in this request */
     private static ?WeakMap $priced = null;
@@ -36,6 +57,8 @@ final class Shop
     public static function register(): void
     {
         add_action('woocommerce_before_add_to_cart_button', self::form(...));
+        add_filter('woocommerce_add_to_cart_validation', self::validate(...), 20, 4);
+        add_action('woocommerce_check_cart_items', self::check(...), 10, 0);
         add_filter('woocommerce_add_cart_item_data', self::itemData(...), 10, 3);
         add_action('woocommerce_before_calculate_totals', self::prices(...), 25);
         add_filter('woocommerce_get_item_data', self::describe(...), 10, 2);
@@ -45,24 +68,131 @@ final class Shop
         add_action('woocommerce_order_status_completed', self::start(...));
     }
 
+    /**
+     * The ways to buy the product: once, unless it is sold on a plan only, and each plan it is offered on. A variable
+     * product lists the plans of all its variations; the script shows those of the chosen one, at its price.
+     */
     public static function form(): void
     {
         global $product;
         if (!$product instanceof WC_Product) {
             return;
         }
+        $variations = $product instanceof WC_Product_Variable ? self::variations($product) : [];
         $plans = Plans::forProduct($product->get_id());
+        foreach (array_keys($variations) as $id) {
+            $plans += Plans::forProduct($id, $product->get_id());
+        }
         if ($plans === []) {
             return;
         }
-        $price = (float) $product->get_price();
+        ksort($plans);
+        $checked = ' checked';
         echo '<fieldset class="wcsp-plans"><legend>' . esc_html__('How to buy', self::DOMAIN) . '</legend>';
-        echo '<p><label><input type="radio" name="' . esc_attr(self::FIELD) . '" value="0" checked> ' . esc_html__('One-time purchase', self::DOMAIN) . '</label></p>';
+        $once = array_keys(array_filter($variations, static fn(WC_Product $variation): bool => !Plans::only($variation)));
+        if ($variations === [] ? !Plans::only($product) : $once !== []) {
+            echo '<p' . self::forVariations($variations === [] ? [] : array_fill_keys($once, '')) . '><label><input type="radio" name="' . esc_attr(self::FIELD) . '" value="0" checked> ' . esc_html__('One-time purchase', self::DOMAIN) . '</label></p>';
+            $checked = '';
+        }
         foreach ($plans as $id => $plan) {
-            echo '<p><label><input type="radio" name="' . esc_attr(self::FIELD) . '" value="' . esc_attr((string) $id) . '"> '
-                . esc_html(self::label($plan)) . ' — ' . wp_kses_post(wc_price($plan->unitPrice($price))) . '</label></p>';
+            $prices = [];
+            foreach ($variations as $variationId => $variation) {
+                if ($plan->offers($variationId, $product->get_id())) {
+                    $prices[$variationId] = wc_price($plan->unitPrice((float) $variation->get_price()));
+                }
+            }
+            echo '<p' . self::forVariations($prices) . '><label><input type="radio" name="' . esc_attr(self::FIELD) . '" value="' . esc_attr((string) $id) . '"' . $checked . '> '
+                . esc_html(self::label($plan)) . ' — <span class="wcsp-price">' . wp_kses_post(wc_price($plan->unitPrice((float) $product->get_price()))) . '</span></label></p>';
+            $checked = '';
         }
         echo '</fieldset>';
+        if ($variations !== []) {
+            wp_print_inline_script_tag(self::SCRIPT);
+        }
+    }
+
+    /**
+     * Refuses a purchase that isn't one the product allows: once when it is sold on a plan only, or on a plan that isn't
+     * offered on it.
+     */
+    public static function validate(mixed $passed, mixed $productId, mixed $quantity = 1, mixed $variationId = 0): mixed
+    {
+        if ($passed === false || !is_numeric($productId)) {
+            return $passed;
+        }
+        $id = is_numeric($variationId) && (int) $variationId > 0 ? (int) $variationId : (int) $productId;
+        $product = wc_get_product($id);
+        if (!$product instanceof WC_Product) {
+            return $passed;
+        }
+        $chosen = self::chosen();
+        $plan = $chosen > 0 ? Plans::get($chosen) : null;
+        if ($chosen > 0 && ($plan === null || !$plan->offers($id, (int) $productId))) {
+            /* translators: %s: product name */
+            wc_add_notice(sprintf(__('%s isn\'t offered on that plan. Please choose another.', self::DOMAIN), $product->get_name()), 'error');
+
+            return false;
+        }
+        if ($plan === null && Plans::only($product)) {
+            wc_add_notice(self::needsAPlan($product), 'error');
+
+            return false;
+        }
+
+        return $passed;
+    }
+
+    /** The cart and checkout, blocks included, refuse a line bought once of a product sold on a plan only. */
+    public static function check(): void
+    {
+        /** @var WC_Cart|null $cart */
+        $cart = WC()->cart;
+        foreach ($cart === null ? [] : $cart->get_cart() as $line) {
+            $product = is_array($line) ? $line['data'] ?? null : null;
+            if (is_array($line) && $product instanceof WC_Product && self::planOf($line) === null && Plans::only($product)) {
+                wc_add_notice(self::needsAPlan($product), 'error');
+            }
+        }
+    }
+
+    private static function needsAPlan(WC_Product $product): string
+    {
+        /* translators: %s: product name */
+        return sprintf(__('%s is sold by subscription only. Please choose a plan on its page.', self::DOMAIN), $product->get_name());
+    }
+
+    /** @return array<int, WC_Product> the variations that can be bought, by ID */
+    private static function variations(WC_Product_Variable $product): array
+    {
+        $variations = [];
+        foreach ($product->get_visible_children() as $id) {
+            $variation = wc_get_product($id);
+            if ($variation instanceof WC_Product) {
+                $variations[$variation->get_id()] = $variation;
+            }
+        }
+
+        return $variations;
+    }
+
+    /**
+     * The variations a way to buy is for, with its price for each.
+     *
+     * @param array<int, string> $prices
+     */
+    private static function forVariations(array $prices): string
+    {
+        return $prices === [] ? '' : ' data-wcsp-prices="' . esc_attr((string) wp_json_encode($prices)) . '"';
+    }
+
+    /** The plan chosen on the product page; 0 for none. */
+    private static function chosen(): int
+    {
+        // WooCommerce's add-to-cart handler reads the same request; the product form carries no nonce.
+        // phpcs:ignore WordPress.Security.NonceVerification
+        $chosen = $_REQUEST[self::FIELD] ?? null;
+
+        return is_numeric($chosen) ? max(0, (int) $chosen) : 0;
     }
 
     /** "Every 2 months, 14-day free trial, 6 deliveries": what the plan means, in words. */
@@ -102,16 +232,14 @@ final class Shop
      */
     public static function itemData(mixed $data, mixed $productId, mixed $variationId): mixed
     {
-        // WooCommerce's add-to-cart handler reads the same request; the product form carries no nonce.
-        // phpcs:ignore WordPress.Security.NonceVerification
-        $chosen = $_REQUEST[self::FIELD] ?? null;
-        if (!is_array($data) || !is_numeric($chosen) || (int) $chosen < 1 || !is_numeric($productId)) {
+        $chosen = self::chosen();
+        if (!is_array($data) || $chosen === 0 || !is_numeric($productId)) {
             return $data;
         }
-        $plan = Plans::get((int) $chosen);
+        $plan = Plans::get($chosen);
         $variation = is_numeric($variationId) ? (int) $variationId : 0;
         if ($plan !== null && $plan->offers($variation > 0 ? $variation : (int) $productId, (int) $productId)) {
-            $data[self::FIELD] = (int) $chosen;
+            $data[self::FIELD] = $chosen;
         }
 
         return $data;

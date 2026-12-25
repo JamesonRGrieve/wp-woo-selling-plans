@@ -24,7 +24,8 @@ final class Once
             return null;
         }
         $lock = "{$wpdb->prefix}wcsp_{$what}_{$id}";
-        if ((string) $wpdb->get_var((string) $wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $wait)) !== '1') {
+        // MySQL answers 0 when somebody else still has it, and NULL for an error.
+        if (in_array($wpdb->get_var((string) $wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $wait)), [null, '0'], true)) {
             return null;
         }
         try {

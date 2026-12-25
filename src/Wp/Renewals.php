@@ -63,9 +63,9 @@ final class Renewals
     public static function run(DateTimeImmutable $now): int
     {
         $created = 0;
-        foreach (Contracts::due($now) as $id => $contract) {
+        foreach (array_keys(Contracts::due($now)) as $id) {
             try {
-                if (self::renew($id, $contract, $now) !== null) {
+                if (Once::at('contract', $id, static fn(): ?WC_Order => self::renewDue($id, $now)) !== null) {
                     ++$created;
                 }
             } catch (Throwable $e) {
@@ -76,6 +76,15 @@ final class Renewals
         return $created;
     }
 
+    /** The contract as it is now: another run may have billed it since the list was read. */
+    private static function renewDue(int $id, DateTimeImmutable $now): ?WC_Order
+    {
+        wp_cache_delete($id, 'post_meta');
+        $contract = Contracts::get($id);
+
+        return $contract !== null && $contract->due($now) ? self::renew($id, $contract, $now) : null;
+    }
+
     /**
      * Creates the contract's renewal order (unless one already waits for payment) and tries to charge it.
      * Returns the order created, or null.
@@ -83,7 +92,8 @@ final class Renewals
     public static function renew(int $id, Contract $contract, DateTimeImmutable $now): ?WC_Order
     {
         $waiting = wc_get_order(Contracts::pending($id));
-        if ($waiting instanceof WC_Order && $waiting->needs_payment()) {
+        // One on hold waits too: for a bank transfer, or a payment the shop has to confirm.
+        if ($waiting instanceof WC_Order && ($waiting->needs_payment() || $waiting->has_status('on-hold'))) {
             return null;
         }
         $order = wc_create_order(['customer_id' => $contract->customerId, 'created_via' => 'wp-woo-selling-plans']);
@@ -136,19 +146,30 @@ final class Renewals
     /** A paid order: a renewal moves its contract on (once). */
     public static function paid(mixed $orderId): void
     {
-        $order = is_numeric($orderId) ? wc_get_order((int) $orderId) : null;
-        if (!$order instanceof WC_Order || $order->get_meta(self::RENEWAL) !== '1' || $order->get_meta(self::COUNTED) === '1') {
-            return;
+        if (is_numeric($orderId) && (int) $orderId > 0) {
+            Once::at('order', (int) $orderId, static fn(): null => self::moveOn((int) $orderId), 10);
         }
-        $id = self::contractOf($order);
+    }
+
+    private static function moveOn(int $orderId): null
+    {
+        $order = wc_get_order($orderId);
+        if (!$order instanceof WC_Order) {
+            return null;
+        }
+        $order->read_meta_data(true);
+        $id = $order->get_meta(self::RENEWAL) !== '1' || $order->get_meta(self::COUNTED) === '1' ? 0 : self::contractOf($order);
+        wp_cache_delete($id, 'post_meta');
         $contract = $id === 0 ? null : Contracts::get($id);
         if ($contract === null || !$contract->status->open()) {
-            return;
+            return null;
         }
         Contracts::save($contract->renewed(self::now()), $id);
         Contracts::setPending($id, 0);
         $order->update_meta_data(self::COUNTED, '1');
         $order->save();
+
+        return null;
     }
 
     /** A declined renewal: its contract is past due (retried in two days), or cancelled after three. */

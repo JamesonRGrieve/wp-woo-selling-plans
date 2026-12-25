@@ -58,9 +58,10 @@ final class Shop
     public static function register(): void
     {
         add_action('woocommerce_before_add_to_cart_button', self::form(...));
-        add_filter('woocommerce_add_to_cart_validation', self::validate(...), 20, 4);
+        add_filter('woocommerce_add_to_cart_validation', self::validate(...), 20, 6);
         add_action('woocommerce_check_cart_items', self::check(...), 10, 0);
         add_filter('woocommerce_add_cart_item_data', self::itemData(...), 10, 3);
+        add_filter('woocommerce_order_again_cart_item_data', self::again(...), 10, 2);
         add_action('woocommerce_before_calculate_totals', self::prices(...), 25);
         add_filter('woocommerce_get_item_data', self::describe(...), 10, 2);
         add_filter('woocommerce_checkout_registration_required', self::accountRequired(...));
@@ -116,7 +117,7 @@ final class Shop
      * Refuses a purchase that isn't one the product allows: once when it is sold on a plan only, or on a plan that isn't
      * offered on it.
      */
-    public static function validate(mixed $passed, mixed $productId, mixed $quantity = 1, mixed $variationId = 0): mixed
+    public static function validate(mixed $passed, mixed $productId, mixed $quantity = 1, mixed $variationId = 0, mixed $variation = [], mixed $data = []): mixed
     {
         if ($passed === false || !is_numeric($productId)) {
             return $passed;
@@ -126,38 +127,61 @@ final class Shop
         if (!$product instanceof WC_Product) {
             return $passed;
         }
-        $chosen = self::chosen();
-        $problem = Purchase::of($chosen > 0, $chosen > 0 ? Plans::get($chosen) : null, Plans::only($product), $id, (int) $productId, Same::products($id, (int) $productId));
+        // An order placed again brings its plan along.
+        $again = is_array($data) ? ($data[self::FIELD] ?? null) : null;
+
+        return self::allows($product, is_int($again) ? $again : self::chosen(), $id, (int) $productId) ? $passed : false;
+    }
+
+    /** Whether the product may be bought on the plan (0: once), with a notice when it may not. */
+    private static function allows(WC_Product $product, int $planId, int $id, int $parentId): bool
+    {
+        $problem = Purchase::of($planId > 0, $planId > 0 ? Plans::get($planId) : null, Plans::only($product), $id, $parentId, Same::products($id, $parentId));
         if ($problem === Purchase::Allowed) {
-            return $passed;
+            return true;
         }
-        wc_add_notice(
-            $problem === Purchase::NeedsAPlan ? self::needsAPlan($product)
+        wc_add_notice(esc_html(sprintf(
+            $problem === Purchase::NeedsAPlan
                 /* translators: %s: product name */
-                : sprintf(__('%s isn\'t offered on that plan. Please choose another.', self::DOMAIN), $product->get_name()),
-            'error',
-        );
+                ? __('%s is sold by subscription only. Please choose a plan on its page.', self::DOMAIN)
+                /* translators: %s: product name */
+                : __('%s isn\'t offered on that plan. Please choose another.', self::DOMAIN),
+            $product->get_name(),
+        )), 'error');
 
         return false;
     }
 
-    /** The cart and checkout, blocks included, refuse a line bought once of a product sold on a plan only. */
+    /**
+     * An order placed again starts the same subscription, not a purchase without one.
+     *
+     * @return array<array-key, mixed>|mixed
+     */
+    public static function again(mixed $data, mixed $item): mixed
+    {
+        $plan = $item instanceof WC_Order_Item_Product ? $item->get_meta(self::ITEM_PLAN) : null;
+        if (is_array($data) && is_numeric($plan) && (int) $plan > 0) {
+            $data[self::FIELD] = (int) $plan;
+        }
+
+        return $data;
+    }
+
+    /**
+     * The cart and checkout, blocks included, refuse a line bought once of a product sold on a plan only, and one on a plan
+     * that has gone since: it would be sold once at another price, and start nothing.
+     */
     public static function check(): void
     {
         /** @var WC_Cart|null $cart */
         $cart = WC()->cart;
         foreach ($cart === null ? [] : $cart->get_cart() as $line) {
             $product = is_array($line) ? $line['data'] ?? null : null;
-            if (is_array($line) && $product instanceof WC_Product && self::planOf($line) === null && Plans::only($product)) {
-                wc_add_notice(self::needsAPlan($product), 'error');
+            if (is_array($line) && $product instanceof WC_Product) {
+                $plan = $line[self::FIELD] ?? null;
+                self::allows($product, is_int($plan) ? $plan : 0, $product->get_id(), $product->get_parent_id() ?: $product->get_id());
             }
         }
-    }
-
-    private static function needsAPlan(WC_Product $product): string
-    {
-        /* translators: %s: product name */
-        return sprintf(__('%s is sold by subscription only. Please choose a plan on its page.', self::DOMAIN), $product->get_name());
     }
 
     /** @return array<int, WC_Product> the variations that can be bought, by ID */
@@ -305,9 +329,19 @@ final class Shop
     /** A paid order with plan lines starts one contract per plan (once). */
     public static function start(mixed $orderId): void
     {
-        $order = is_numeric($orderId) ? wc_get_order((int) $orderId) : null;
+        if (is_numeric($orderId) && (int) $orderId > 0) {
+            Once::at('order', (int) $orderId, static fn(): null => self::startContracts((int) $orderId), 10);
+        }
+    }
+
+    private static function startContracts(int $orderId): null
+    {
+        $order = wc_get_order($orderId);
+        if ($order instanceof WC_Order) {
+            $order->read_meta_data(true);
+        }
         if (!$order instanceof WC_Order || $order->get_meta(Renewals::RENEWAL) === '1' || $order->get_meta(self::STARTED) !== '' || $order->get_customer_id() < 1) {
-            return;
+            return null;
         }
         $byPlan = [];
         foreach ($order->get_items() as $item) {
@@ -342,6 +376,8 @@ final class Shop
         }
         $order->update_meta_data(self::STARTED, $started === [] ? '-' : implode(',', $started));
         $order->save();
+
+        return null;
     }
 
     /** @param array<array-key, mixed> $line */

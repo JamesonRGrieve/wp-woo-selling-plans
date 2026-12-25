@@ -57,8 +57,8 @@ on a new contract) and `wp_woo_selling_plans_status` (a contract's status change
 
 ## Status
 
-Built: plans, contracts, checkout, renewals, My Account and the admin, with unit tests. Still to do: an end-to-end
-run on WordPress and WooCommerce, and Square card-on-file renewals ([issue #2](https://git.zephyrex.dev/JamesonRGrieve/wp-woo-selling-plans/issues/2)).
+Built: plans, contracts, checkout, renewals, My Account and the admin, with unit tests;
+`tools/site-test.sh` checks them on a real WordPress and WooCommerce. Still to do: Square card-on-file renewals ([issue #2](https://git.zephyrex.dev/JamesonRGrieve/wp-woo-selling-plans/issues/2)).
 
 ## Development
 

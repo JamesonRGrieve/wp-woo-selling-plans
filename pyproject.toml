@@ -22,7 +22,8 @@ dev = [
 package = false
 
 [tool.basedpyright]
-include = ["tools"]
+include = ["tools", "tests/WordPress"]
+extraPaths = ["tests/WordPress"]
 typeCheckingMode = "strict"
 pythonVersion = "3.13"
 
@@ -37,6 +38,8 @@ ignore = ["COM812", "D203", "D213", "ISC001"]
 
 [tool.ruff.lint.per-file-ignores]
 "tools/**" = ["T201", "S603", "S607"]
+# A script, not a package: it prints its result, runs wp and opens the addresses of its own throwaway site.
+"tests/WordPress/**" = ["INP001", "PLR2004", "S310", "S603", "T201"]
 # A test asserts, and compares with the literal it expects.
 "**/test_*.py" = ["S101", "PLR2004"]
 

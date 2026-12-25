@@ -80,6 +80,12 @@ prepare() {
 	wp core install --url="$site" --title="Sample Shop" --admin_user=morgan --admin_password="$ADMIN_PASSWORD" \
 		--admin_email=morgan@example.com --skip-email || return 1
 	wp plugin install woocommerce --version="$WOOCOMMERCE" --activate || return 1
+	# What else the plugin needs, as "<slug> <version>" lines; on fd 3, as wp reads stdin.
+	if [ -f "$repo/tests/WordPress/plugins.txt" ]; then
+		while read -r slug version <&3; do
+			wp plugin install "$slug" --version="$version" --activate || return 1
+		done 3<"$repo/tests/WordPress/plugins.txt"
+	fi
 	wp plugin activate "$name" || return 1
 	wp plugin is-active "$name" || { echo "$name is not active"; return 1; }
 	# WooCommerce refuses its own tables for orders when an active plugin hasn't said that it can work with them.

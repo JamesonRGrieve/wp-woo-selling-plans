@@ -40,9 +40,7 @@ RENEWALS = "WooSellingPlans\\Wp\\Renewals"
 
 def add(shop: Shop, who: Visitor, product: str, plan: str | None) -> str:
     """Send the product page's form."""
-    number = str(shop.id[product])
-    fields = {"add-to-cart": number, "quantity": "1", "wcsp_plan": "0" if plan is None else str(shop.id[plan])}
-    return who.post(f"/?p={number}", fields)
+    return who.buy(shop.id[product], {"wcsp_plan": "0" if plan is None else str(shop.id[plan])})
 
 
 def contracts(shop: Shop) -> list[int]:
@@ -73,8 +71,8 @@ def choose(shop: Shop, who: Visitor) -> None:
     shop.check("the page offers both plans and buying once", passed=all(offered), found=offered)
     status, answer = who.add(shop.id["club"])
     shop.check("a subscription can't be bought once", passed=status >= 400 and who.lines() == [], found=answer)
-    add(shop, who, "club", "weekly")
-    shop.check("nor on a plan it isn't offered on", passed=who.lines() == [], found=who.lines())
+    told = "offered on that plan" in add(shop, who, "club", "weekly")
+    shop.check("nor on a plan it isn't offered on", passed=told and who.lines() == [], found=(told, who.lines()))
     guest = shop.visitor()
     add(shop, guest, "coffee", "monthly")
     status, answer = guest.pay()

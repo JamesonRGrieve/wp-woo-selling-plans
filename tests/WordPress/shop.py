@@ -55,6 +55,7 @@ class Visitor:
         self.site = site
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
         self.nonce = ""
+        self.address = ""
 
     def ask(self, path: str, data: bytes | None = None, headers: dict[str, str] | None = None) -> tuple[int, str]:
         """GET an address or POST to it: the status and the page. Keeps the token WooCommerce wants with a POST."""
@@ -62,6 +63,7 @@ class Visitor:
         try:
             with self.opener.open(request, timeout=120) as answer:
                 self.nonce = answer.headers.get("Nonce") or self.nonce
+                self.address = answer.url.removeprefix(self.site)
                 return answer.status, answer.read().decode()
         except urllib.error.HTTPError as answer:
             return answer.code, answer.read().decode()
@@ -73,6 +75,11 @@ class Visitor:
     def post(self, path: str, fields: dict[str, str]) -> str:
         """Send a classic form and read the page that comes back."""
         return self.ask(path, urllib.parse.urlencode(fields).encode())[1]
+
+    def buy(self, product: int, fields: dict[str, str]) -> str:
+        """Send a product page's form to the page's own address: WordPress has a 404 page for one sent to `/?p=`."""
+        self.page(product)
+        return self.post(self.address, {"add-to-cart": str(product), "quantity": "1"} | fields)
 
     def store(self, route: str, body: Json = None) -> tuple[int, Json]:
         """Ask the Store API, as the block cart and checkout do; with a body it is a POST."""

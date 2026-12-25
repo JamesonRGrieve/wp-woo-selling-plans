@@ -8,6 +8,44 @@
             "name": "Jameson Grieve"
         }
     ],
+    "repositories": [
+        {
+            "type": "package",
+            "package": {
+                "name": "wordpress/core",
+                "version": "7.2.0",
+                "dist": {
+                    "type": "zip",
+                    "url": "https://downloads.wordpress.org/release/wordpress-7.2-no-content.zip",
+                    "shasum": "8713a7e2dba2fc7fed66c9085ced2f38cc33bd44"
+                }
+            }
+        },
+        {
+            "type": "package",
+            "package": {
+                "name": "wordpress/sqlite-database-integration",
+                "version": "3.2.1",
+                "dist": {
+                    "type": "zip",
+                    "url": "https://downloads.wordpress.org/plugin/sqlite-database-integration.3.2.1.zip",
+                    "shasum": "0c13bb5464bee22371e0bbb1099fa7d641fff6dc"
+                }
+            }
+        },
+        {
+            "type": "package",
+            "package": {
+                "name": "woocommerce/woocommerce",
+                "version": "11.4.1",
+                "dist": {
+                    "type": "zip",
+                    "url": "https://downloads.wordpress.org/plugin/woocommerce.11.4.1.zip",
+                    "shasum": "9ff6636ae258c9fe8621076d1181811f6c795e26"
+                }
+            }
+        }
+    ],
     "require": {
         "php": ">=8.3"
     },
@@ -20,7 +58,10 @@
         "phpunit/phpunit": "^12.0",
         "shipmonk/dead-code-detector": "^0.13",
         "szepeviktor/phpstan-wordpress": "^2.0",
-        "vimeo/psalm": "^6.0"
+        "vimeo/psalm": "^6.0",
+        "woocommerce/woocommerce": "11.4.1",
+        "wordpress/core": "7.2.0",
+        "wordpress/sqlite-database-integration": "3.2.1"
     },
     "autoload": {
         "psr-4": {

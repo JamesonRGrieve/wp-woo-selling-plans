@@ -128,9 +128,7 @@ final class Shop
             return $passed;
         }
         // An order placed again brings its plan along.
-        $again = is_array($data) ? ($data[self::FIELD] ?? null) : null;
-
-        return self::allows($product, is_int($again) ? $again : self::chosen(), $id, (int) $productId) ? $passed : false;
+        return self::allows($product, self::planId($data) ?? self::chosen(), $id, (int) $productId) ? $passed : false;
     }
 
     /** Whether the product may be bought on the plan (0: once), with a notice when it may not. */
@@ -178,8 +176,7 @@ final class Shop
         foreach ($cart === null ? [] : $cart->get_cart() as $line) {
             $product = is_array($line) ? $line['data'] ?? null : null;
             if (is_array($line) && $product instanceof WC_Product) {
-                $plan = $line[self::FIELD] ?? null;
-                self::allows($product, is_int($plan) ? $plan : 0, $product->get_id(), $product->get_parent_id() ?: $product->get_id());
+                self::allows($product, self::planId($line) ?? 0, $product->get_id(), $product->get_parent_id() ?: $product->get_id());
             }
         }
     }
@@ -320,8 +317,8 @@ final class Shop
 
     public static function markLine(mixed $item, mixed $key, mixed $line): void
     {
-        $plan = is_array($line) ? $line[self::FIELD] ?? null : null;
-        if ($item instanceof WC_Order_Item_Product && is_int($plan)) {
+        $plan = self::planId($line);
+        if ($item instanceof WC_Order_Item_Product && $plan !== null) {
             $item->add_meta_data(self::ITEM_PLAN, (string) $plan, true);
         }
     }
@@ -383,8 +380,16 @@ final class Shop
     /** @param array<array-key, mixed> $line */
     private static function planOf(array $line): ?Plan
     {
-        $id = $line[self::FIELD] ?? null;
+        $id = self::planId($line);
 
-        return is_int($id) ? Plans::get($id) : null;
+        return $id === null ? null : Plans::get($id);
+    }
+
+    /** The plan a cart line is on, 0 for none; null when it doesn't say. */
+    private static function planId(mixed $line): ?int
+    {
+        $id = is_array($line) ? ($line[self::FIELD] ?? null) : null;
+
+        return is_int($id) ? $id : null;
     }
 }

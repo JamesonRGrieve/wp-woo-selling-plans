@@ -58,7 +58,6 @@ final class Admin
     public static function saveOnly(mixed $product): void
     {
         if ($product instanceof WC_Product) {
-            // phpcs:ignore WordPress.Security.NonceVerification
             Plans::applyOnly($product, isset($_POST[Plans::ONLY]));
         }
     }
@@ -253,6 +252,6 @@ final class Admin
 
     private static function row(string $for, string $label, string $field): void
     {
-        echo '<tr><th scope="row">' . ($for === '' ? esc_html($label) : '<label for="' . esc_attr($for) . '">' . esc_html($label) . '</label>') . '</th><td>' . $field . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- fields are escaped where built.
+        echo '<tr><th scope="row">' . ($for === '' ? esc_html($label) : '<label for="' . esc_attr($for) . '">' . esc_html($label) . '</label>') . '</th><td>' . $field . '</td></tr>'; // fields are escaped where built.
     }
 }

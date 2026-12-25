@@ -117,6 +117,9 @@ final class Contracts
                 $id,
             )]);
         }
+        if ($id < 1) {
+            throw new InvalidArgumentException('The subscription could not be saved.');
+        }
         update_post_meta($id, self::DATA, wp_slash($contract->toJson()));
         update_post_meta($id, self::CUSTOMER, (string) $contract->customerId);
         update_post_meta($id, self::STATUS, $contract->status->value);
@@ -133,7 +136,11 @@ final class Contracts
         return $id;
     }
 
-    /** Saves the contract mirrored from `$externalId`, creating it the first time. */
+    /**
+     * Saves the contract mirrored from `$externalId`, creating it the first time.
+     *
+     * @api
+     */
     public static function upsert(string $externalId, Contract $contract): int
     {
         if ($contract->externalId !== $externalId) {
@@ -155,7 +162,7 @@ final class Contracts
     {
         if ($orderId > 0) {
             update_post_meta($id, self::PENDING, (string) $orderId);
-        } else {
+        } elseif ($id > 0) {
             delete_post_meta($id, self::PENDING);
         }
     }

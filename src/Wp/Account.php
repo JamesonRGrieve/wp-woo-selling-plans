@@ -83,11 +83,9 @@ final class Account
     /** Applies a customer's pause, resume, skip or cancel, then returns to the page. */
     public static function act(): void
     {
-        // phpcs:disable WordPress.Security.NonceVerification.Missing -- verified just below.
         $action = isset($_POST['wcsp_action']) && is_string($_POST['wcsp_action']) ? sanitize_key($_POST['wcsp_action']) : '';
         $id = isset($_POST['wcsp_contract']) && is_numeric($_POST['wcsp_contract']) ? (int) $_POST['wcsp_contract'] : 0;
         $nonce = isset($_POST['_wcsp_nonce']) && is_string($_POST['_wcsp_nonce']) ? sanitize_key($_POST['_wcsp_nonce']) : '';
-        // phpcs:enable
         if ($action === '' || $id < 1 || !is_user_logged_in() || wp_verify_nonce($nonce, self::NONCE . $id) === false) {
             return;
         }

@@ -188,7 +188,6 @@ final class Shop
     private static function chosen(): int
     {
         // WooCommerce's add-to-cart handler reads the same request; the product form carries no nonce.
-        // phpcs:ignore WordPress.Security.NonceVerification
         $chosen = $_REQUEST[self::FIELD] ?? null;
 
         return is_numeric($chosen) ? max(0, (int) $chosen) : 0;

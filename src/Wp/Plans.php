@@ -155,7 +155,11 @@ final class Plans
         return $saved;
     }
 
-    /** Saves the plan mirrored from `$externalId`, creating it the first time. */
+    /**
+     * Saves the plan mirrored from `$externalId`, creating it the first time.
+     *
+     * @api
+     */
     public static function upsert(string $externalId, Plan $plan): int
     {
         if ($plan->externalId !== $externalId) {

@@ -22,6 +22,10 @@ final class SubscriptionTest extends ShopTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Another test's subscriptions would be billed too.
+        foreach (array_keys(Contracts::due(Renewals::now()->modify('+1 year'))) as $id) {
+            wp_delete_post($id, true);
+        }
         $this->coffee = self::product('Coffee', '20');
         $this->plan = Plans::save(new Plan('Monthly', Interval::Month, discount: 10.0, productIds: [$this->coffee]));
         $name = 'sam' . $this->coffee;
